@@ -1,0 +1,15 @@
+[Unit]
+Description=DroidJoy server (Android phone as gamepad)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/droidjoyd
+Restart=on-failure
+RestartSec=1
+Nice=-5
+# Optional, lowest jitter: uncomment and make sure your user may use realtime priority
+# (e.g. add "@audio - rtprio 20" in /etc/security/limits.d/ or use a system service)
+#ExecStart=/usr/local/bin/droidjoyd -r
+
+[Install]
+WantedBy=default.target

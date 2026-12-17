@@ -1,0 +1,2 @@
+# Give the logged-in desktop user access to /dev/uinput (needed to create virtual gamepads)
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
