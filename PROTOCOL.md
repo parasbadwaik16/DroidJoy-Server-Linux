@@ -16,10 +16,12 @@ The phone takes the sender IP as the server address. The server ignores repeat p
 IP for 1.5 s.
 
 ## 2. Session
-Phone opens **TCP** `<server>:4268` (server sets TCP_NODELAY). One session per phone IP, max 4
-phones; each session owns one virtual gamepad. A new connection from the same IP replaces the old one.
-Sticks are sent as **UDP** to the same `<server>:4268`; the server maps datagrams to a session by
-source IP.
+Phone opens **TCP** `<server>:4268` (server sets TCP_NODELAY). Each TCP connection owns one virtual
+gamepad. Sticks are sent as **UDP** to the same `<server>:4268`; the server maps datagrams to a
+session by source IP and the UDP source port it learns from that phone's first stick datagram. For
+multiple phones sharing one IP, new UDP ports are assigned to unbound TCP sessions in connection
+order; leave each controller sending stick updates while connecting the next one so the server learns
+the mapping. The legacy protocol carries no explicit cross-transport session ID.
 
 ## 3. Frames
 Every message is exactly **13 bytes** (TCP is a byte stream: split at 13-byte boundaries).
@@ -43,7 +45,11 @@ Every message is exactly **13 bytes** (TCP is a byte stream: split at 13-byte bo
 | `g` | UDP | left stick back to centre |
 | `h` | UDP | right stick back to centre |
 
-(Bluetooth mode carries the same frames inside the RFCOMM stream, sticks included.)
+### Bluetooth
+Same 13-byte frames inside a classic RFCOMM stream; sticks (`l r g h`) travel inside that stream
+because there is no UDP. The server advertises an RFCOMM service named "DroidJoy" with UUID
+`f481f7fd-ed0c-4ec9-8cb0-0d5ff64ea7df`; the phone connects by that UUID. The session is keyed by the
+phone's Bluetooth address.
 
 ## 4. Xbox 360 mapping used by the original server
 Buttons 1..10 -> A, B, X, Y, LB, RB, Back, Start, L3, R3 (vJoy/vGen numbering); 11 = left trigger and
