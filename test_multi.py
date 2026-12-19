@@ -37,19 +37,36 @@ def ip_of(k):
 
 
 class Phone:
-    def __init__(self, k, host, port, shared_ip=False):
+    def __init__(self, k, host, port, shared_ip=False, trace=False):
         self.k, self.host, self.port, self.ip = k, host, port, "127.0.0.1" if shared_ip else ip_of(k)
+        self.trace = trace
+        self.trace_udp_count = 0
         self.tcp = socket.socket()
         self.tcp.bind((self.ip, 0))
         self.tcp.connect((host, port))
         self.tcp.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.udp.bind((self.ip, 0))
+        if self.trace:
+            print("SIM phone=%d tcp_local=%s:%d udp_local=%s:%d server=%s:%d" %
+                  (k + 1, *self.tcp.getsockname(), *self.udp.getsockname(), host, port), flush=True)
 
-    def press(self, n):   self.tcp.sendall(frame("b", n))
-    def release(self, n): self.tcp.sendall(frame("f", n))
+    def press(self, n):
+        data = frame("b", n)
+        if self.trace: print("SIM TX phone=%d TCP %s" % (self.k + 1, data.hex(" ")), flush=True)
+        self.tcp.sendall(data)
+    def release(self, n):
+        data = frame("f", n)
+        if self.trace: print("SIM TX phone=%d TCP %s" % (self.k + 1, data.hex(" ")), flush=True)
+        self.tcp.sendall(data)
     def stick(self, x, y, right=False):
-        self.udp.sendto(frame("r" if right else "l", x, y), (self.host, self.port))
+        data = frame("r" if right else "l", x, y)
+        if self.trace and self.trace_udp_count < 3:
+            print("SIM TX phone=%d UDP %s" % (self.k + 1, data.hex(" ")), flush=True)
+        elif self.trace and self.trace_udp_count == 3:
+            print("SIM TX phone=%d UDP trace suppressed after 3 sample packets" % (self.k + 1), flush=True)
+        self.trace_udp_count += 1
+        self.udp.sendto(data, (self.host, self.port))
 
     def close(self, polite=True):
         try:
@@ -105,16 +122,20 @@ def live(args):
 
 
 class Server:
-    def __init__(self, exe, port, bport, maxpads):
+    def __init__(self, exe, port, bport, maxpads, trace=False):
         self.lines = []
-        self.proc = subprocess.Popen([exe, "-d", "-v", "-T", "-n", str(maxpads), "-p", str(port), "-b", str(bport)],
+        cmd = [exe, "-d", "-v", "-T", "-n", str(maxpads), "-p", str(port), "-b", str(bport)]
+        if trace: cmd.append("-x")
+        self.proc = subprocess.Popen(cmd,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        self.trace = trace
         self.t = threading.Thread(target=self._rd, daemon=True)
         self.t.start()
 
     def _rd(self):
         for ln in self.proc.stdout:
             self.lines.append(ln.rstrip("\n"))
+            if self.trace: print("SERVER " + ln.rstrip("\n"), flush=True)
 
     def mark(self):
         time.sleep(0.4)
@@ -158,13 +179,13 @@ def verify(args):
         print(("  PASS  " if cond else "  FAIL  ") + msg)
         ok = ok and cond
 
-    srv = Server(exe, args.port, args.port + 1, max(N + 4, 8))
+    srv = Server(exe, args.port, args.port + 1, max(N + 4, 8), args.trace)
     time.sleep(0.5)
     phones = []
     print("phase 1: connect %d phones, all stream at the same time (%d Hz each, %.1f s)" % (N, args.rate, args.seconds))
     m0 = srv.mark()
     for k in range(N):
-        p = Phone(k, "127.0.0.1", args.port, args.shared_ip)
+        p = Phone(k, "127.0.0.1", args.port, args.shared_ip, args.trace)
         phones.append(p)
         time.sleep(0.03)
         p.press(k % 10 + 1)
@@ -199,7 +220,7 @@ def verify(args):
     phones[0].close()
     time.sleep(0.2)
     rest = phones[1:]
-    newp = Phone(N, "127.0.0.1", args.port, args.shared_ip)
+    newp = Phone(N, "127.0.0.1", args.port, args.shared_ip, args.trace)
     time.sleep(0.1)
     allp = rest + [newp]
     stream(allp, bases, max(0.5, args.seconds / 2), args.rate)
@@ -235,6 +256,7 @@ def main():
     ap.add_argument("--live", action="store_true", help="drive an already running server")
     ap.add_argument("--phones", type=int, default=4)
     ap.add_argument("--shared-ip", action="store_true", help="simulate phones behind one hotspot/NAT")
+    ap.add_argument("--trace", action="store_true", help="print simulator endpoints and each transmitted frame")
     ap.add_argument("--rate", type=int, default=100, help="stick packets per second per phone")
     ap.add_argument("--seconds", type=float, default=2.0)
     ap.add_argument("--host", default="127.0.0.1")

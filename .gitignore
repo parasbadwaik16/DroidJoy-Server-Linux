@@ -1,2 +1,16 @@
 *.tar.gz
 *.zip
+
+# build output
+droidjoyd
+*.o
+# python
+__pycache__/
+*.pyc
+# editor / OS
+.vscode/
+.idea/
+*~
+.DS_Store
+# local scratch
+*.log
