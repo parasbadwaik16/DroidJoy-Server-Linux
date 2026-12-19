@@ -45,7 +45,7 @@ Please include `droidjoyd -v` output for bugs.
 - By contributing you agree that your contribution is licensed under the project's MIT license.
 
 ## Ideas that need help
-Packaging (AUR, deb, rpm), IPv6 + mDNS discovery, access control (allow-list / PIN), a status tray app, documentation translations,
+**Bluetooth on real hardware** (the BlueZ profile registers and passes the mock test, but real phones fail to connect: `droidjoyd -v`, `btmon` and `busctl monitor org.bluez` output would help), packaging (AUR, deb, rpm), IPv6 + mDNS discovery, access control (allow-list / PIN), a status tray app, documentation translations,
 and an open Android client that sends at the touchscreen's full sampling rate.
 
 ## Security
